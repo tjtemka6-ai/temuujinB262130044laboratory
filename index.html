@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="mn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PyLab — Python лаборатори</title>
+<style>
+:root{--bg:#0d0b16;--panel:#171427;--line:#2a2545;--tx:#ece8f8;--mut:#8f88b0;--pk:#ff4fd8;--pu:#9b5cff;--ok:#5ee0a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 "Segoe UI",system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.hide{display:none!important}
+#login{min-height:100vh;display:grid;place-items:center;background:radial-gradient(circle at 70% 20%,#3a1456 0,transparent 50%),var(--bg)}
+#login form{width:min(360px,92vw);background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:28px}
+h1{margin:0 0 4px;font-size:26px}.logo{color:var(--pk)}
+input,select,textarea{width:100%;background:#0f0c1d;border:1px solid var(--line);border-radius:8px;padding:9px 11px;margin:4px 0 12px}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--pu);outline-offset:1px}
+.btn{background:linear-gradient(90deg,var(--pu),var(--pk));border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer;color:#fff}
+.btn:hover{filter:brightness(1.12)}.ghost{background:none;border:1px solid var(--line);border-radius:8px;padding:6px 12px;cursor:pointer;color:var(--mut)}
+.err{color:#ff7a90;min-height:1.4em}
+#app{display:grid;grid-template-columns:250px 1fr 320px;min-height:100vh}
+aside{background:var(--panel);border-right:1px solid var(--line);padding:16px;overflow:auto;max-height:100vh;position:sticky;top:0}
+.lec{width:100%;text-align:left;background:none;border:0;padding:8px 10px;border-radius:8px;cursor:pointer;color:var(--mut)}
+.lec:hover{background:#221d3a}.lec.on{background:#2b2150;color:var(--tx);box-shadow:inset 3px 0 var(--pk)}
+main{padding:22px;min-width:0}
+.tasks{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 18px}
+.tk{width:42px;height:42px;border-radius:10px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.tk:hover{border-color:var(--pu)}.tk.on{background:linear-gradient(135deg,var(--pu),var(--pk));border:0;color:#fff}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:16px}
+label{color:var(--mut);font-size:13px}
+pre{white-space:pre-wrap;word-break:break-word;margin:0;font:14px/1.55 Consolas,monospace;color:#f1d9ff}
+.chart{background:#0f0c1d;border-radius:10px;margin-top:12px;width:100%}
+.ai{border-left:1px solid var(--line);background:var(--panel);padding:16px;display:flex;flex-direction:column;gap:10px;position:sticky;top:0;max-height:100vh}
+.ai a{color:var(--pk);text-decoration:none;margin-right:10px}#log{flex:1;overflow:auto;font-size:14px}
+.me{color:var(--pk);margin-top:8px}
+@media(max-width:1000px){#app{grid-template-columns:1fr}aside,.ai{position:static;max-height:none}}
+</style></head><body>
+<div id="login"><form id="lf">
+ <h1><span class="logo">Py</span>Lab</h1><p style="color:var(--mut);margin:0 0 18px">Python лабораторийн ажлын самбар</p>
+ <label>Хэрэглэгчийн нэр</label><input id="u" autocomplete="username" required>
+ <label>Нууц үг</label><input id="p" type="password" autocomplete="current-password" minlength="6" required>
+ <div class="err" id="le"></div><button class="btn" id="sb" style="width:100%">Нэвтрэх</button><button type="button" class="ghost" id="tg" style="width:100%;margin-top:10px">Шинэ бүртгэл үүсгэх</button></form></div>
+
+<div id="app" class="hide">
+ <aside><h1 style="font-size:20px"><span class="logo">Py</span>Lab</h1><div id="lecs"></div><button class="ghost" id="lo" style="margin-top:16px">Гарах</button></aside>
+ <main><h2 id="lt" style="margin:0"></h2><div class="tasks" id="tasks"></div>
+  <div class="card"><h3 id="tt" style="margin-top:0"></h3><div id="form"></div>
+   <button class="btn" id="run">Ажиллуулах</button></div>
+  <div class="card hide" id="rc"><label>Үр дүн</label><pre id="out"></pre><div id="charts"></div></div></main>
+ <div class="ai"><b>AI туслах</b>
+  <div><a href="https://claude.ai" target="_blank">Claude</a><a href="https://chatgpt.com" target="_blank">ChatGPT</a><a href="https://gemini.google.com" target="_blank">Gemini</a></div>
+  <div id="log"></div><textarea id="cm" rows="3" placeholder="Асуултаа бичнэ үү"></textarea>
+  <button class="btn" id="send">Илгээх</button></div>
+</div>
+<script>
+const $=s=>document.querySelector(s);let CAT={},lec,cur;
+const api=async(u,b)=>{const r=await fetch(u,b&&{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(b)});return {s:r.status,d:await r.json()}};
+let reg=false;
+$("#tg").onclick=()=>{reg=!reg;$("#sb").textContent=reg?"Бүртгүүлэх":"Нэвтрэх";$("#tg").textContent=reg?"Бүртгэлтэй — нэвтрэх":"Шинэ бүртгэл үүсгэх";$("#le").textContent=""};
+$("#lf").onsubmit=async e=>{e.preventDefault();const r=await api(reg?"/api/register":"/api/login",{user:$("#u").value,password:$("#p").value});
+ if(r.s==200)start();else $("#le").textContent=r.d.error};
+$("#lo").onclick=async()=>{await api("/api/logout",{});location.reload()};
+async function start(){const r=await api("/api/tasks");if(r.s!=200)return;CAT=r.d;
+ $("#login").classList.add("hide");$("#app").classList.remove("hide");
+ $("#lecs").innerHTML="";for(const k in CAT){const b=document.createElement("button");b.className="lec";b.textContent=CAT[k].title;b.onclick=()=>pick(k);b.dataset.k=k;$("#lecs").append(b)}
+ pick(Object.keys(CAT)[0])}
+function pick(k){lec=k;document.querySelectorAll(".lec").forEach(b=>b.classList.toggle("on",b.dataset.k==k));
+ $("#lt").textContent=CAT[k].title;$("#tasks").innerHTML="";
+ CAT[k].tasks.forEach((t,i)=>{const b=document.createElement("button");b.className="tk";b.textContent=t.n;b.title=t.title;b.onclick=()=>task(i);$("#tasks").append(b)});task(0)}
+function task(i){cur=CAT[lec].tasks[i];document.querySelectorAll(".tk").forEach((b,j)=>b.classList.toggle("on",i==j));
+ $("#tt").textContent=`${cur.n}. ${cur.title}`;$("#rc").classList.add("hide");
+ $("#form").innerHTML=cur.fields.length?cur.fields.map(([n,d])=>`<label>${n}</label><input data-n="${n}" value="${d.replace(/"/g,"&quot;")}">`).join(""):'<p style="color:var(--mut)">Оролт шаардахгүй.</p>'}
+$("#run").onclick=async()=>{const vals={};document.querySelectorAll("#form input").forEach(i=>vals[i.dataset.n]=i.value);
+ const r=await api("/api/run",{lec,n:cur.n,vals});$("#rc").classList.remove("hide");
+ $("#out").textContent=r.d.error?"Алдаа: "+r.d.error:r.d.text||"";$("#charts").innerHTML="";(r.d.charts||[]).forEach(draw)};
+function draw(c){const W=640,H=340,m={l:56,r:16,t:36,b:64},w=W-m.l-m.r,h=H-m.t-m.b;let s=`<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${c.title}"><text x="${W/2}" y="22" fill="#ece8f8" text-anchor="middle" font-size="15">${c.title}</text>`;
+ const ys=c.type=="bar"?c.values:c.points.map(p=>p[1]),xs=c.type=="bar"?[]:c.points.map(p=>p[0]);
+ const y0=c.type=="bar"?0:Math.floor(Math.min(...ys)-5),y1=Math.ceil(Math.max(...ys)+5),Y=v=>m.t+h-(v-y0)/(y1-y0)*h;
+ for(let i=0;i<=5;i++){const v=y0+(y1-y0)*i/5;s+=`<line x1="${m.l}" x2="${W-m.r}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2a2545"/><text x="${m.l-8}" y="${Y(v)+4}" fill="#8f88b0" font-size="11" text-anchor="end">${Math.round(v)}</text>`}
+ if(c.type=="bar"){const bw=w/c.labels.length;c.values.forEach((v,i)=>{const x=m.l+i*bw+bw*.15;s+=`<rect x="${x}" y="${Y(v)}" width="${bw*.7}" height="${Y(0)-Y(v)}" rx="3" fill="${v==Math.max(...c.values)?"#ff4fd8":"#9b5cff"}"/><text x="${x+bw*.35}" y="${Y(v)-5}" fill="#ece8f8" font-size="11" text-anchor="middle">${v}</text><text x="${x+bw*.35}" y="${H-m.b+16}" fill="#8f88b0" font-size="11" text-anchor="end" transform="rotate(-35 ${x+bw*.35} ${H-m.b+16})">${c.labels[i]}</text>`})}
+ else{const x0=Math.min(...xs)-.5,x1=Math.max(...xs)+.5,X=v=>m.l+(v-x0)/(x1-x0)*w;
+  for(let i=0;i<=4;i++){const v=x0+(x1-x0)*i/4;s+=`<text x="${X(v)}" y="${H-m.b+18}" fill="#8f88b0" font-size="11" text-anchor="middle">${v.toFixed(1)}</text>`}
+  c.points.forEach(p=>s+=`<circle cx="${X(p[0])}" cy="${Y(p[1])}" r="6" fill="#ff4fd8" fill-opacity=".85"/><text x="${X(p[0])+9}" y="${Y(p[1])-6}" fill="#ece8f8" font-size="10">${p[2]}</text>`)}
+ s+=`<text x="${W/2}" y="${H-6}" fill="#8f88b0" text-anchor="middle" font-size="12">${c.x}</text><text transform="translate(14 ${H/2}) rotate(-90)" fill="#8f88b0" text-anchor="middle" font-size="12">${c.y}</text></svg>`;
+ $("#charts").insertAdjacentHTML("beforeend",s)}
+$("#send").onclick=async()=>{const t=$("#cm").value.trim();if(!t)return;$("#cm").value="";
+ $("#log").insertAdjacentHTML("beforeend",`<div class="me"></div><div class="bot">…</div>`);
+ const me=[...document.querySelectorAll(".me")].pop(),bot=[...document.querySelectorAll(".bot")].pop();me.textContent=t;
+ const r=await api("/api/chat",{msg:t});bot.textContent=r.d.error||r.d.text;$("#log").scrollTop=1e9};
+start();
+</script></body></html>
